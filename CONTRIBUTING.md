@@ -1,5 +1,7 @@
 # Contributing to pi-oppi-compat
 
+English | [简体中文](./CONTRIBUTING.zh-CN.md)
+
 Thanks for helping improve `pi-oppi-compat`. This document explains the repository rules, development workflow, verification commands, and release process so changes stay deterministic, dependency-free, and safe to run inside real Pi hosts.
 
 ## Repository layout
@@ -63,6 +65,7 @@ npm pack --dry-run        # verify the published tarball contents
 
 - `package.json`
 - `README.md`
+- `README.zh-CN.md`
 - `LICENSE`
 - `extension/pi-oppi-compat.ts`
 
@@ -109,14 +112,14 @@ The integration suite isolates runtime state through environment variables and t
 
 Releases are handled by `.github/workflows/release.yml` with three jobs, ordered `verify` → `publish` → `release`:
 
-- **`verify`**: runs for both `workflow_dispatch` and tag pushes. It performs read-only checks: when the triggering ref is a `v*` tag (including a manual `workflow_dispatch` run against a tag ref), it verifies the tag matches `package.json`; it then runs `npm run check:extension`, `npm test`, exact 4-file `npm pack --dry-run` validation, and `npm publish --dry-run --access public` with an isolated empty npmrc. Real npm publishing and GitHub Release creation run only on `push` events for `refs/tags/v*`; a `workflow_dispatch` run on `main` stops after `verify` and never touches OIDC or the `NPM_TOKEN` secret.
+- **`verify`**: runs for both `workflow_dispatch` and tag pushes. It performs read-only checks: when the triggering ref is a `v*` tag (including a manual `workflow_dispatch` run against a tag ref), it verifies the tag matches `package.json`; it then runs `npm run check:extension`, `npm test`, exact 5-file `npm pack --dry-run` validation, and `npm publish --dry-run --access public` with an isolated empty npmrc. Real npm publishing and GitHub Release creation run only on `push` events for `refs/tags/v*`; a `workflow_dispatch` run on `main` stops after `verify` and never touches OIDC or the `NPM_TOKEN` secret.
 - **`publish`**: runs only for pushed `v*.*.*` tags (`needs: verify`). It re-verifies the tag-to-`package.json` version match, the drift check, and the tarball whitelist, then publishes to `https://registry.npmjs.org/` using npm Trusted Publishing (OIDC via `id-token: write`, `npm publish --provenance --access public`) or an `NPM_TOKEN` repository secret when configured.
 - **`release`**: runs only for pushed `v*.*.*` tags (`needs: publish`). It is a separate job with `contents: write` that creates the GitHub Release via `gh release create "$TAG_NAME" --verify-tag --generate-notes`, so it can be retried independently after a successful publish without republishing the package.
 
 To cut a release:
 
 1. Update the version in `package.json` using semantic versioning (and note user-facing changes in the release description or changelog).
-2. Run `npm run build:extension`, `npm run check:extension`, `npm test`, and `npm pack --dry-run`; confirm the tarball contains only the expected four files.
+2. Run `npm run build:extension`, `npm run check:extension`, `npm test`, and `npm pack --dry-run`; confirm the tarball contains only the expected five files.
 3. Commit the version bump and rebuilt extension to the default branch.
 4. Create and push an annotated tag matching `vX.Y.Z` (for example `v0.1.0`), with the tag version equal to `package.json`.
 5. The push triggers `verify`, then `publish`, then the independent `release` job; do not run `npm publish` manually from a workstation.
@@ -130,7 +133,7 @@ To cut a release:
 - [ ] No new runtime dependencies; imports stay within the whitelist.
 - [ ] Public exports remain 72 named exports plus `default`, or parity tests were updated deliberately.
 - [ ] Documentation (`README.md`, `CONTRIBUTING.md`, env var tables, slash command descriptions) reflects behavior changes.
-- [ ] `npm pack --dry-run` lists only `package.json`, `README.md`, `LICENSE`, and `extension/pi-oppi-compat.ts`.
+- [ ] `npm pack --dry-run` lists only `package.json`, `README.md`, `README.zh-CN.md`, `LICENSE`, and `extension/pi-oppi-compat.ts`.
 - [ ] No secrets, personal paths, usernames, or machine-specific host details appear in tracked files.
 - [ ] The PR description explains the motivation, behavior change, verification performed, and any known boundary.
 

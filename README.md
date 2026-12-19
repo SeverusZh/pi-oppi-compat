@@ -2,7 +2,7 @@
 
 # pi-oppi-compat
 
-**Clean-room harness enhancements for Pi 1.10+: smart `bash` truncation, process-group safety, compact file tools, and lossless prompt controls.**
+**Harness enhancements for Pi 1.10+, inspired by Hugging Face's [`oppi`](https://github.com/huggingface/oppi): smart `bash` truncation, process-group safety, compact file tools, and lossless prompt controls.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/SeverusZh/pi-oppi-compat/ci.yml?style=flat-square&label=CI)](https://github.com/SeverusZh/pi-oppi-compat/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/pi-oppi-compat?style=flat-square&label=npm)](https://www.npmjs.com/package/pi-oppi-compat)
@@ -10,6 +10,8 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.19.0-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Pi](https://img.shields.io/badge/Pi-1.10%2B-6E56CF?style=flat-square)](https://pi.dev/packages)
 [![Zero runtime dependencies](https://img.shields.io/badge/runtime_deps-0-brightgreen?style=flat-square)](package.json)
+
+English | [简体中文](https://github.com/SeverusZh/pi-oppi-compat/blob/main/README.zh-CN.md)
 
 </div>
 
@@ -31,11 +33,11 @@
 
 ## Why pi-oppi-compat?
 
-`pi-oppi-compat` packages the production safeguards from a prototype harness extension into a standalone, MIT-licensed Pi 1.10 package. It keeps the behavior teams rely on while removing the sharp edges that break when an extension shares a host with real Pi features and other community packages.
+`pi-oppi-compat` is inspired by Hugging Face's [`oppi`](https://github.com/huggingface/oppi) (announced in [`Introducing oppi`](https://huggingface.co/blog/harness-hub/introducing-oppi-a-pi-plugin-optimized-for-the-har)). It brings oppi's core Pi toolchain enhancements — smart `bash` truncation, compact `edit`/`write`, process-group cleanup, and efficient prompting — to Pi 1.10+ as a standalone, MIT-licensed package, with a particular focus on staying fully compatible with Orca (lossless system prompt, ACP, `--skill`, `AGENTS.md`) and third-party Pi packages such as `pi-lens`. It keeps the behavior teams rely on while removing the sharp edges that break when an extension shares a host with real Pi features and other community packages.
 
 | Concern | Typical prototype shortcut | pi-oppi-compat |
 | --- | --- | --- |
-| Provenance & license | Coupled to an internal or unpublished harness fork | Clean-room implementation published under the MIT license from a single source tree |
+| Provenance & license | Coupled to an internal or unpublished harness fork | Inspired by Hugging Face's `oppi`; independent implementation published under the MIT license from a single source tree |
 | System prompt | Replaces the prompt or returns a fresh `systemPrompt`, dropping `--append-system-prompt`, ACP, `--skill`, and `AGENTS.md` context | `compat` mode only appends its own section, `pi_oppi_compat_guidelines`; it never returns a replacement prompt and respects `forceSystemPrompt` |
 | Ecosystem coexistence | Assumes it owns `read`/`edit`/`bash` behavior | Preserves `pi-lens` `range` passthrough and in-place `event.input` edits; verified co-hosted with `pi-lens 4.6.2`, `pi-context-view`, `pi-diff-review`, and `modern-web-guidance` |
 | Runtime footprint | Pulls third-party packages or relies on relative imports | Zero third-party runtime dependencies: only `node:*` plus host-provided `@earendil-works/pi-coding-agent` and `typebox` |
@@ -96,7 +98,7 @@
 ### 6. Strict Host & Ecosystem Compatibility
 
 - Host packages are declared under `peerDependencies` with `"*"` and are never bundled or listed as runtime dependencies, matching Pi 1.10 package rules.
-- The tarball ships only the generated extension, `README.md`, `LICENSE`, and `package.json`; tests and local tooling stay out of users' `node_modules`.
+- The tarball ships only the generated extension, `README.md`, `README.zh-CN.md`, `LICENSE`, and `package.json`; tests and local tooling stay out of users' `node_modules`.
 - The extension plays well with `pi-lens 4.6.2` read-guard coverage and `range`/`out_of_range` semantics, and loads alongside extensions such as `pi-context-view`, `pi-diff-review`, and `modern-web-guidance`.
 
 ---
@@ -283,7 +285,7 @@ npm test
 npm pack --dry-run
 ```
 
-`npm pack --dry-run` is expected to contain exactly `package.json`, `README.md`, `LICENSE`, and `extension/pi-oppi-compat.ts`. The `prepack` script runs `npm run check:extension` so drift fails the pack before a tarball is produced.
+`npm pack --dry-run` is expected to contain exactly `package.json`, `README.md`, `README.zh-CN.md`, `LICENSE`, and `extension/pi-oppi-compat.ts`. The `prepack` script runs `npm run check:extension` so drift fails the pack before a tarball is produced.
 
 The generated extension is deliberately **4,847 lines** of production hardening (verified with `wc -l extension/pi-oppi-compat.ts`). The size buys behavior that smaller prototypes lack: Linux `/proc` start-time verification with renewed member tracking so PID reuse never triggers a stray kill; cross-session atomic `.lease` files with publish windows and `dead` pruning; code-point-safe streaming reads for long first lines and carriage-return bars; `pi-lens 4.6.2` co-host compatibility for `range` and in-place input edits; aggregated upfront validation of nested `edits[]` so native partial edits never run; and a deterministic, byte-verifiable, zero-relative-import build. The tradeoff is a larger file and higher line-by-line review cost, mitigated by keeping all development in `src/*` and locking parity between the modular and single-file entries through tests.
 

@@ -62,7 +62,7 @@ jobs:
             console.error("Unexpected npm pack --json output: missing files list.");
             process.exit(1);
           }
-          const expected = ["LICENSE", "README.md", "extension/pi-oppi-compat.ts", "package.json"];
+          const expected = ["LICENSE", "README.md", "README.zh-CN.md", "extension/pi-oppi-compat.ts", "package.json"];
           const actual = pack.files.map((file) => file.path).sort();
           const sortedExpected = [...expected].sort();
           const missing = sortedExpected.filter((path) => !actual.includes(path));
@@ -80,7 +80,7 @@ jobs:
             );
             process.exit(1);
           }
-          console.log(`Tarball verified: exact 4-file whitelist ${JSON.stringify(actual)}.`);
+          console.log(`Tarball verified: exact 5-file whitelist ${JSON.stringify(actual)}.`);
           NODE
 
       - name: Publish to npm (dry run)
@@ -147,7 +147,7 @@ jobs:
             console.error("Unexpected npm pack --json output: missing files list.");
             process.exit(1);
           }
-          const expected = ["LICENSE", "README.md", "extension/pi-oppi-compat.ts", "package.json"];
+          const expected = ["LICENSE", "README.md", "README.zh-CN.md", "extension/pi-oppi-compat.ts", "package.json"];
           const actual = pack.files.map((file) => file.path).sort();
           const sortedExpected = [...expected].sort();
           const missing = sortedExpected.filter((path) => !actual.includes(path));
@@ -165,7 +165,7 @@ jobs:
             );
             process.exit(1);
           }
-          console.log(`Tarball verified: exact 4-file whitelist ${JSON.stringify(actual)}.`);
+          console.log(`Tarball verified: exact 5-file whitelist ${JSON.stringify(actual)}.`);
           NODE
 
       - name: Ensure npm CLI supports Trusted Publishing

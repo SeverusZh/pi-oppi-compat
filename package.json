@@ -1,7 +1,7 @@
 {
   "name": "pi-oppi-compat",
   "version": "0.1.0",
-  "description": "Clean-room, Orca- and pi-lens-compatible harness enhancement extension for Pi 1.10+ (smart bash truncation, process-group safety, atomic output leases, compact edit/write, lossless prompt & /oppi controls)",
+  "description": "Orca- and pi-lens-compatible harness enhancement extension for Pi 1.10+, inspired by Hugging Face's oppi (smart bash truncation, process-group safety, atomic output leases, compact edit/write, lossless prompt & /oppi controls)",
   "license": "MIT",
   "author": "SeverusZh",
   "type": "module",
@@ -30,6 +30,7 @@
   "files": [
     "extension/pi-oppi-compat.ts",
     "README.md",
+    "README.zh-CN.md",
     "LICENSE"
   ],
   "scripts": {
