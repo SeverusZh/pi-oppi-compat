@@ -1,0 +1,13 @@
+node_modules/
+*.tgz
+.DS_Store
+coverage/
+*.log
+*.log.*
+.env
+.env.*
+.pi-lens/
+.pi-oppi-compat-output/
+*.tsbuildinfo
+.idea/
+.vscode/

@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Verify extension (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Check zero-dependency whitelist and deterministic single-file output
+        run: npm run check:extension
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Verify npm package contents
+        run: |
+          set -euo pipefail
+          npm pack --dry-run --json --ignore-scripts > "$RUNNER_TEMP/npm-pack.json"
+          export PACK_JSON="$RUNNER_TEMP/npm-pack.json"
+          node --input-type=module - <<'NODE'
+          import { readFileSync } from "node:fs";
+          const parsed = JSON.parse(readFileSync(process.env.PACK_JSON, "utf8"));
+          const pack = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+          if (!pack || !Array.isArray(pack.files)) {
+            console.error("Unexpected npm pack --json output: missing files list.");
+            process.exit(1);
+          }
+          const expected = ["LICENSE", "README.md", "extension/pi-oppi-compat.ts", "package.json"];
+          const actual = pack.files.map((file) => file.path).sort();
+          const sortedExpected = [...expected].sort();
+          const missing = sortedExpected.filter((path) => !actual.includes(path));
+          const unexpected = actual.filter((path) => !sortedExpected.includes(path));
+          const duplicates = actual.filter((path, index) => index > 0 && path === actual[index - 1]);
+          if (
+            actual.length !== sortedExpected.length ||
+            missing.length > 0 ||
+            unexpected.length > 0 ||
+            duplicates.length > 0 ||
+            actual.some((path, index) => path !== sortedExpected[index])
+          ) {
+            console.error(
+              `Tarball verification failed. expected=${JSON.stringify(sortedExpected)} actual=${JSON.stringify(actual)} missing=${JSON.stringify(missing)} unexpected=${JSON.stringify(unexpected)} duplicates=${JSON.stringify(duplicates)}`
+            );
+            process.exit(1);
+          }
+          console.log(`Tarball verified: exact 4-file whitelist ${JSON.stringify(actual)}.`);
+          NODE

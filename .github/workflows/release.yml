@@ -1,0 +1,236 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'NODE'
+          import { readFileSync } from "node:fs";
+          const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+          const tag = process.env.TAG_NAME ?? "";
+          const normalized = tag.startsWith("v") ? tag.slice(1) : tag;
+          if (!tag.startsWith("v") || normalized !== pkg.version) {
+            console.error(`Tag ${JSON.stringify(tag)} does not match package.json version ${JSON.stringify(pkg.version)} (expected v${pkg.version}).`);
+            process.exit(1);
+          }
+          console.log(`Tag ${tag} matches package.json version ${pkg.version}.`);
+          NODE
+
+      - name: Check zero-dependency whitelist and deterministic single-file output
+        run: npm run check:extension
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Verify npm package contents
+        run: |
+          set -euo pipefail
+          npm pack --dry-run --json --ignore-scripts > "$RUNNER_TEMP/npm-pack.json"
+          export PACK_JSON="$RUNNER_TEMP/npm-pack.json"
+          node --input-type=module - <<'NODE'
+          import { readFileSync } from "node:fs";
+          const parsed = JSON.parse(readFileSync(process.env.PACK_JSON, "utf8"));
+          const pack = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+          if (!pack || !Array.isArray(pack.files)) {
+            console.error("Unexpected npm pack --json output: missing files list.");
+            process.exit(1);
+          }
+          const expected = ["LICENSE", "README.md", "extension/pi-oppi-compat.ts", "package.json"];
+          const actual = pack.files.map((file) => file.path).sort();
+          const sortedExpected = [...expected].sort();
+          const missing = sortedExpected.filter((path) => !actual.includes(path));
+          const unexpected = actual.filter((path) => !sortedExpected.includes(path));
+          const duplicates = actual.filter((path, index) => index > 0 && path === actual[index - 1]);
+          if (
+            actual.length !== sortedExpected.length ||
+            missing.length > 0 ||
+            unexpected.length > 0 ||
+            duplicates.length > 0 ||
+            actual.some((path, index) => path !== sortedExpected[index])
+          ) {
+            console.error(
+              `Tarball verification failed. expected=${JSON.stringify(sortedExpected)} actual=${JSON.stringify(actual)} missing=${JSON.stringify(missing)} unexpected=${JSON.stringify(unexpected)} duplicates=${JSON.stringify(duplicates)}`
+            );
+            process.exit(1);
+          }
+          console.log(`Tarball verified: exact 4-file whitelist ${JSON.stringify(actual)}.`);
+          NODE
+
+      - name: Publish to npm (dry run)
+        run: |
+          set -euo pipefail
+          npm_config_userconfig="$RUNNER_TEMP/npmrc"
+          umask 077
+          : > "$npm_config_userconfig"
+          chmod 600 "$npm_config_userconfig"
+          export npm_config_userconfig
+          npm publish --dry-run --access public
+
+  publish:
+    name: Publish to npm
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Verify tag matches package version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'NODE'
+          import { readFileSync } from "node:fs";
+          const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+          const tag = process.env.TAG_NAME ?? "";
+          const normalized = tag.startsWith("v") ? tag.slice(1) : tag;
+          if (!tag.startsWith("v") || normalized !== pkg.version) {
+            console.error(`Tag ${JSON.stringify(tag)} does not match package.json version ${JSON.stringify(pkg.version)} (expected v${pkg.version}).`);
+            process.exit(1);
+          }
+          console.log(`Tag ${tag} matches package.json version ${pkg.version}.`);
+          NODE
+
+      - name: Check zero-dependency whitelist and deterministic single-file output
+        run: npm run check:extension
+
+      - name: Verify npm package contents
+        run: |
+          set -euo pipefail
+          npm pack --dry-run --json --ignore-scripts > "$RUNNER_TEMP/npm-pack.json"
+          export PACK_JSON="$RUNNER_TEMP/npm-pack.json"
+          node --input-type=module - <<'NODE'
+          import { readFileSync } from "node:fs";
+          const parsed = JSON.parse(readFileSync(process.env.PACK_JSON, "utf8"));
+          const pack = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
+          if (!pack || !Array.isArray(pack.files)) {
+            console.error("Unexpected npm pack --json output: missing files list.");
+            process.exit(1);
+          }
+          const expected = ["LICENSE", "README.md", "extension/pi-oppi-compat.ts", "package.json"];
+          const actual = pack.files.map((file) => file.path).sort();
+          const sortedExpected = [...expected].sort();
+          const missing = sortedExpected.filter((path) => !actual.includes(path));
+          const unexpected = actual.filter((path) => !sortedExpected.includes(path));
+          const duplicates = actual.filter((path, index) => index > 0 && path === actual[index - 1]);
+          if (
+            actual.length !== sortedExpected.length ||
+            missing.length > 0 ||
+            unexpected.length > 0 ||
+            duplicates.length > 0 ||
+            actual.some((path, index) => path !== sortedExpected[index])
+          ) {
+            console.error(
+              `Tarball verification failed. expected=${JSON.stringify(sortedExpected)} actual=${JSON.stringify(actual)} missing=${JSON.stringify(missing)} unexpected=${JSON.stringify(unexpected)} duplicates=${JSON.stringify(duplicates)}`
+            );
+            process.exit(1);
+          }
+          console.log(`Tarball verified: exact 4-file whitelist ${JSON.stringify(actual)}.`);
+          NODE
+
+      - name: Ensure npm CLI supports Trusted Publishing
+        run: |
+          set -euo pipefail
+          npm install -g npm@^11.5.1
+          npm --version
+
+      - name: Resolve npm publish authentication mode
+        id: auth
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm_config_userconfig="$RUNNER_TEMP/npmrc"
+          umask 077
+          : > "$npm_config_userconfig"
+          chmod 600 "$npm_config_userconfig"
+          echo "npm_config_userconfig=$npm_config_userconfig" >> "$GITHUB_ENV"
+
+          if [ -n "${NPM_TOKEN:-}" ]; then
+            printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$npm_config_userconfig"
+            chmod 600 "$npm_config_userconfig"
+            echo "mode=token" >> "$GITHUB_OUTPUT"
+            echo "Authentication mode: NPM_TOKEN secret with provenance."
+          else
+            if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+              echo "::error title=npm authentication not configured::No NPM_TOKEN secret was provided and GitHub OIDC is unavailable. Configure an npm Trusted Publisher for this repository on npmjs.org (requires id-token: write) or add an NPM_TOKEN repository secret."
+              exit 1
+            fi
+            echo "mode=oidc" >> "$GITHUB_OUTPUT"
+            echo "Authentication mode: npm Trusted Publishing (OIDC) with provenance."
+          fi
+
+      - name: Publish to npm with Trusted Publishing OIDC
+        if: steps.auth.outputs.mode == 'oidc'
+        run: |
+          set -euo pipefail
+          if ! npm publish --provenance --access public; then
+            echo "::error title=npm publish failed::Trusted Publishing (OIDC) publish failed. Bind this repository and workflow as an npm Trusted Publisher for pi-oppi-compat on npmjs.org, or configure an NPM_TOKEN repository secret and re-run."
+            exit 1
+          fi
+
+      - name: Publish to npm with NPM_TOKEN
+        if: steps.auth.outputs.mode == 'token'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public
+
+  release:
+    name: Create GitHub Release
+    needs: publish
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: gh release create "$TAG_NAME" --verify-tag --generate-notes

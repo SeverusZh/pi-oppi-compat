@@ -1,0 +1,60 @@
+{
+  "name": "pi-oppi-compat",
+  "version": "0.1.0",
+  "description": "Clean-room, Orca- and pi-lens-compatible harness enhancement extension for Pi 1.10+ (smart bash truncation, process-group safety, atomic output leases, compact edit/write, lossless prompt & /oppi controls)",
+  "license": "MIT",
+  "author": "SeverusZh",
+  "type": "module",
+  "main": "./extension/pi-oppi-compat.ts",
+  "exports": {
+    ".": "./extension/pi-oppi-compat.ts"
+  },
+  "pi": {
+    "extensions": [
+      "./extension/pi-oppi-compat.ts"
+    ]
+  },
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "pi-extension",
+    "oppi",
+    "coding-agent",
+    "ai-agent",
+    "bash",
+    "truncation",
+    "system-prompt",
+    "process-groups"
+  ],
+  "files": [
+    "extension/pi-oppi-compat.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "build:extension": "node scripts/build-single-file.mjs",
+    "check:extension": "node scripts/build-single-file.mjs --check",
+    "prepack": "npm run check:extension"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SeverusZh/pi-oppi-compat.git"
+  },
+  "homepage": "https://github.com/SeverusZh/pi-oppi-compat#readme",
+  "bugs": {
+    "url": "https://github.com/SeverusZh/pi-oppi-compat/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}
